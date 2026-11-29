@@ -1,5 +1,12 @@
+import json
+from pathlib import Path
+from urllib.request import urlretrieve
+
 import numpy as np
 import pandas as pd
+
+TRACT_URL = "https://data.cityofnewyork.us/resource/63ge-mke6.geojson?$limit=5000"
+TRACT_FILE = Path("data") / "raw" / "tracts" / "nyc_census_tracts_2020.geojson"
 
 
 def load_prediction_data(file_path):
@@ -109,3 +116,109 @@ def create_prediction_features(panel):
     ).reset_index(drop=True)
 
     return df
+
+
+def features_from_history(history, month):
+    """
+    Build the model features for one target month from a
+    tracts x months array of past complaint counts.
+
+    history: 2-D array (or 3-D with simulations first), last
+             column = the month just before ``month``. Needs
+             at least 12 columns.
+    month:   pd.Timestamp of the target month.
+
+    Returns a DataFrame with the columns of
+    ``create_prediction_features`` used by the models.
+    """
+    history = np.asarray(history, dtype=float)
+    flat = history.reshape(-1, history.shape[-1])
+    features = pd.DataFrame({
+        "lag_1": flat[:, -1],
+        "lag_2": flat[:, -2],
+        "lag_3": flat[:, -3],
+        "lag_12": flat[:, -12],
+        "rolling_mean_3": flat[:, -3:].mean(axis=1),
+        "rolling_mean_6": flat[:, -6:].mean(axis=1),
+        "rolling_mean_12": flat[:, -12:].mean(axis=1),
+    })
+    features["month_sin"] = np.sin(2 * np.pi * month.month / 12)
+    features["month_cos"] = np.cos(2 * np.pi * month.month / 12)
+    return features
+
+
+def recursive_forecast(model, panel, features, horizon=6,
+                       n_simulations=500, seed=0):
+    """
+    Forecast several months ahead by feeding each month's
+    prediction back in as history for the next month.
+
+    Returns
+    -------
+    expected: pd.DataFrame
+        Citywide expected complaints per future month, using
+        predicted means as history.
+    simulated: pd.DataFrame
+        Citywide totals from ``n_simulations`` runs in which each
+        tract's count is drawn from a Poisson distribution around
+        the model's prediction before it is fed back in. The
+        spread reflects month-to-month randomness only, not
+        uncertainty in the model itself.
+    """
+    wide = panel.pivot(index="tract_geoid", columns="month",
+                       values="complaints").sort_index(axis=1)
+    history = wide.to_numpy(dtype=float)
+    last_month = wide.columns.max()
+    months = pd.date_range(last_month + pd.offsets.MonthBegin(1),
+                           periods=horizon, freq="MS")
+
+    rng = np.random.default_rng(seed)
+    expected_history = history.copy()
+    simulated_history = np.repeat(history[None, :, :], n_simulations, axis=0)
+    expected, simulated = {}, {}
+
+    for month in months:
+        mean = np.maximum(model.predict(
+            features_from_history(expected_history, month)[features]), 0)
+        expected[month] = mean.sum()
+        expected_history = np.column_stack([expected_history, mean])
+
+        sim_mean = np.maximum(model.predict(
+            features_from_history(simulated_history, month)[features]), 0)
+        draws = rng.poisson(sim_mean).reshape(simulated_history.shape[:2])
+        simulated[month] = draws.sum(axis=1)
+        simulated_history = np.concatenate(
+            [simulated_history, draws[:, :, None]], axis=2)
+
+    expected = pd.Series(expected, name="expected").rename_axis("month").to_frame()
+    simulated = pd.DataFrame(simulated).rename_axis(index="simulation", columns="month")
+    return expected, simulated
+
+
+def load_tract_boundaries(root, download=True):
+    """
+    Return NYC 2020 census tract boundaries as a dict
+    {GEOID: {"name": neighborhood name, "borough": borough,
+    "polygons": list of outer rings}}, downloading the
+    GeoJSON from NYC Open Data on first use (about 8 MB).
+    """
+    path = Path(root) / TRACT_FILE
+    if not path.is_file():
+        if not download:
+            raise FileNotFoundError(f"Tract boundaries not found at {path}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        print("Downloading 2020 census tract boundaries from NYC Open Data (one-time)...")
+        urlretrieve(TRACT_URL, path)
+
+    tracts = {}
+    for feature in json.loads(path.read_text())["features"]:
+        geometry = feature["geometry"]
+        polygons = (geometry["coordinates"] if geometry["type"] == "MultiPolygon"
+                    else [geometry["coordinates"]])
+        properties = feature["properties"]
+        tracts[properties["geoid"]] = {
+            "name": properties["ntaname"],
+            "borough": properties["boroname"],
+            "polygons": [polygon[0] for polygon in polygons],
+        }
+    return tracts
