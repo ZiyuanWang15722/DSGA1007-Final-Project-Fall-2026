@@ -1,3 +1,10 @@
+"""Models for the RQ4 prediction notebook (06).
+
+Defines the feature list and the four machine-learning models compared with the
+naive and rolling-mean baselines: Poisson regression, random forest, gradient
+boosting and Poisson gradient boosting.
+"""
+
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import PoissonRegressor

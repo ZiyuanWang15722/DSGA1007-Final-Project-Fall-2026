@@ -3,18 +3,19 @@
 Everything here is written with NumPy, pandas and SciPy so the estimators are
 transparent and easy to check:
 
-* ``its_design`` - the interrupted time-series design used in notebook 02.
-* ``its_single_shift_design`` - the same design with one shift for all of 2025 (notebook 05).
+* ``its_design`` - the interrupted time-series design: intercept, trend, seasonality
+  and policy-period indicators (the base for ``its_single_shift_design``).
+* ``its_single_shift_design`` - the same design with one shift for all of 2025
+  (notebook 03 and appendix A1).
 * ``fit_ols_hac`` - OLS with Newey-West (Bartlett) standard errors. Accepts one
   outcome or several outcomes that share the same regressors (for example one
   column per borough) and then returns their joint covariance, which is what a
   cross-borough equality test needs.
-* ``fit_ols_cluster`` - OLS with standard errors clustered by a group (property).
-* ``sign_flip_test`` - exact randomization test for paired differences.
-* ``holm`` - Holm step-down adjustment for a family of tests.
+
+* ``pct`` - convert a log change to a percent change.
 
 The OLS-HAC estimator reproduces ``statsmodels`` ``OLS.fit(cov_type="HAC",
-cov_kwds={"maxlags": 3, "use_correction": True}, use_t=True)`` used in notebook 02.
+cov_kwds={"maxlags": 3, "use_correction": True}, use_t=True)``; ``tests/`` checks this.
 """
 
 from dataclasses import dataclass
@@ -23,10 +24,6 @@ from itertools import product
 import numpy as np
 import pandas as pd
 from scipy import stats
-
-POLICY_TERMS = ["nov_2024", "dec_2024", "early_2025", "late_2025"]
-EFFECT_TERMS = {"early_2025": "Jan–Jun 2025", "late_2025": "Jul–Dec 2025"}
-
 
 def its_design(months, harmonics=1, linear_trend=True, month_dummies=False):
     """Design matrix: intercept, linear trend, seasonality and policy-period indicators.
@@ -163,64 +160,6 @@ def fit_ols_hac(outcomes, design, maxlags=3):
     )
 
 
-def fit_ols_cluster(outcome, design, groups):
-    """OLS with cluster-robust standard errors (Stata/statsmodels small-sample factor)."""
-    X = design.to_numpy(dtype=float)
-    y = np.asarray(outcome, dtype=float)
-    n, k = X.shape
-    xtx_inv = np.linalg.inv(X.T @ X)
-    beta = xtx_inv @ X.T @ y
-    resid = y - X @ beta
-
-    codes, uniques = pd.factorize(pd.Series(groups), sort=False)
-    G = len(uniques)
-    cluster_scores = np.zeros((G, k))
-    np.add.at(cluster_scores, codes, X * resid[:, None])
-    factor = G / (G - 1) * (n - 1) / (n - k)
-    cov = xtx_inv @ (cluster_scores.T @ cluster_scores) @ xtx_inv * factor
-    return RegressionResult(
-        params=pd.Series(beta, index=design.columns),
-        cov=pd.DataFrame(cov, index=design.columns, columns=design.columns),
-        df_resid=G - 1,
-        resid=pd.DataFrame({"resid": resid}, index=design.index),
-        design=design,
-    )
-
-
-def same_month_log_change(series, earlier_year, later_year, calendar_months):
-    """Log change between the same calendar months of two years (one value per month)."""
-    def values(year):
-        index = pd.PeriodIndex([f"{year}-{m:02d}" for m in calendar_months], freq="M")
-        return series.loc[index].to_numpy(dtype=float)
-
-    return pd.Series(np.log(values(later_year) / values(earlier_year)),
-                     index=pd.Index(list(calendar_months), name="month"))
-
-
-def sign_flip_test(differences):
-    """Exact two-sided randomization test that paired differences are centred on zero.
-
-    Under the null hypothesis each difference is equally likely to be positive or
-    negative, so every one of the 2^n sign patterns is equally likely. The p-value is
-    the share of patterns whose mean is at least as far from zero as the observed mean.
-    """
-    d = np.asarray(differences, dtype=float)
-    signs = np.array(list(product([1.0, -1.0], repeat=len(d))))
-    null_means = signs @ d / len(d)
-    observed = d.mean()
-    p_value = np.mean(np.abs(null_means) >= abs(observed) - 1e-12)
-    return {"mean": observed, "p_value": p_value, "permutations": len(signs),
-            "null_means": null_means}
-
-
-def holm(p_values):
-    """Holm step-down adjusted p-values (controls the family-wise error rate)."""
-    p = pd.Series(p_values, dtype=float)
-    order = p.sort_values().index
-    m = len(p)
-    adjusted = pd.Series(index=order, dtype=float)
-    running = 0.0
-    for rank, name in enumerate(order):
-        running = max(running, min(1.0, (m - rank) * p[name]))
-        adjusted[name] = running
-    return adjusted.reindex(p.index)
+def pct(log_change):
+    """Convert a log change to a percent change: 100 * (exp(x) - 1)."""
+    return 100 * (np.exp(log_change) - 1)
