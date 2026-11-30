@@ -1,3 +1,10 @@
+"""Feature building for the RQ4 prediction notebook (06).
+
+Builds the census-tract by month panel of rodent complaints, adds lag, rolling-mean
+and seasonal features, runs the recursive multi-month forecast, and downloads the
+2020 census-tract boundaries used for the map.
+"""
+
 import json
 from pathlib import Path
 from urllib.request import urlretrieve
@@ -208,7 +215,16 @@ def load_tract_boundaries(root, download=True):
             raise FileNotFoundError(f"Tract boundaries not found at {path}")
         path.parent.mkdir(parents=True, exist_ok=True)
         print("Downloading 2020 census tract boundaries from NYC Open Data (one-time)...")
-        urlretrieve(TRACT_URL, path)
+        partial = path.with_name(path.name + ".part")
+        try:
+            urlretrieve(TRACT_URL, partial)
+        except OSError as err:  # URLError and HTTPError are subclasses of OSError
+            partial.unlink(missing_ok=True)  # never leave a half-written file behind
+            raise RuntimeError(
+                f"Could not download the tract boundaries ({err}). Check the internet "
+                f"connection and run again, or download {TRACT_URL} by hand and save it as {path}."
+            ) from err
+        partial.replace(path)
 
     tracts = {}
     for feature in json.loads(path.read_text())["features"]:

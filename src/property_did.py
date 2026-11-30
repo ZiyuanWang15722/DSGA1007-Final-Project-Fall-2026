@@ -1,4 +1,4 @@
-"""Property-level difference-in-differences tools (notebook 03_1).
+"""Property-level difference-in-differences tools (notebook 04).
 
 The building-size comparison needs every residential property in the city, not
 only properties that appear in the complaint data. Selecting properties because
@@ -14,6 +14,8 @@ city's tax-lot database, and attaches rodent complaints to it.
 * ``poisson_did`` - Poisson DiD on all lot-months with standard errors clustered
   by lot, computed without building the full lot-month table.
 * ``group_month_rates`` - complaints per 1,000 lots by group and month.
+* ``calendar_terms`` / ``did_terms`` - the DiD terms shared by notebooks 04, 05 and
+  appendix A2 (group-specific seasonality, warning months, post period, optional trend).
 """
 
 from dataclasses import dataclass
@@ -30,6 +32,8 @@ PLUTO_URL = ("https://data.cityofnewyork.us/resource/64uk-42ks.csv"
              f"?$select={','.join(PLUTO_COLUMNS)}&$limit=2000000")
 PLUTO_FILE = Path("data") / "raw" / "pluto" / "pluto_subset.csv"
 WEST_HARLEM_CD = "109"  # Manhattan Community District 9: containerization required for all buildings
+RULE_MONTH = pd.Period("2024-11", freq="M")  # rule begins November 12, 2024 (warnings only)
+POLICY_START = pd.Period("2025-01", freq="M")  # fines begin January 2, 2025
 
 
 def load_pluto(root, download=True):
@@ -40,7 +44,16 @@ def load_pluto(root, download=True):
             raise FileNotFoundError(f"PLUTO file not found at {path}")
         path.parent.mkdir(parents=True, exist_ok=True)
         print("Downloading PLUTO from NYC Open Data (about 80 MB, one-time)...")
-        urlretrieve(PLUTO_URL, path)
+        partial = path.with_name(path.name + ".part")
+        try:
+            urlretrieve(PLUTO_URL, partial)
+        except OSError as err:  # URLError and HTTPError are subclasses of OSError
+            partial.unlink(missing_ok=True)  # never leave a half-written file behind
+            raise RuntimeError(
+                f"Could not download PLUTO ({err}). Check the internet connection and run "
+                f"again, or download {PLUTO_URL} by hand and save it as {path}."
+            ) from err
+        partial.replace(path)
     pluto = pd.read_csv(path, dtype={"bbl": "string", "cd": "string", "borough": "string"})
     pluto["bbl"] = normalize_bbl(pluto["bbl"])
     if pluto["bbl"].duplicated().any():
@@ -132,6 +145,8 @@ def cell_design(months, group_terms):
     Columns: an intercept, a group indicator, month fixed effects (first month is the
     reference) and one column per entry of ``group_terms``. Each entry maps a name to
     the months it covers; the column equals 1 for the covered group in those months.
+    An entry can instead be a Series of numbers indexed by month (for example a time
+    trend); the column then takes that value for the covered group and 0 otherwise.
     """
     cells = pd.MultiIndex.from_product([[0, 1], months], names=["treated", "month"])
     design = pd.DataFrame(index=cells)
@@ -141,7 +156,11 @@ def cell_design(months, group_terms):
     for month in months[1:]:
         design[f"m_{month}"] = (month_of_cell == month).astype(float)
     for name, covered in group_terms.items():
-        design[name] = ((design["treated"] == 1) & month_of_cell.isin(covered)).astype(float)
+        if isinstance(covered, pd.Series):
+            values = covered.reindex(month_of_cell).fillna(0.0).to_numpy(dtype=float)
+            design[name] = design["treated"].to_numpy() * values
+        else:
+            design[name] = ((design["treated"] == 1) & month_of_cell.isin(covered)).astype(float)
     return design
 
 
@@ -203,3 +222,23 @@ def poisson_did(counts, lots, months, group_terms, max_iter=100, tol=1e-10):
         n_lots=n_lots,
         n_lot_months=n_lots * len(months),
     )
+
+
+def calendar_terms(months):
+    """Group-specific seasonality: one indicator per calendar month, January as reference."""
+    return {f"season_{k:02d}": months[months.month == k] for k in range(2, 13)}
+
+
+def did_terms(months, with_trend=False):
+    """Terms of the main DiD: post period, the two warning months and group seasonality.
+
+    With ``with_trend=True`` a linear trend for the covered group is added (years since
+    the first month), as in appendix A2.
+    """
+    terms = {"post": months[months >= POLICY_START],
+             "nov_2024": months[months == RULE_MONTH],
+             "dec_2024": months[months == pd.Period("2024-12", freq="M")],
+             **calendar_terms(months)}
+    if with_trend:
+        terms["trend"] = pd.Series(np.arange(len(months)) / 12, index=months)
+    return terms
