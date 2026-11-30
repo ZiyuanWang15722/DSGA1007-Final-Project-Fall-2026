@@ -1,8 +1,9 @@
 """Feature building for the RQ4 prediction notebook (06).
 
-Builds the census-tract by month panel of rodent complaints, adds lag, rolling-mean
-and seasonal features, runs the recursive multi-month forecast, and downloads the
-2020 census-tract boundaries used for the map.
+Assigns each rodent complaint to the 2020 census tract that contains its coordinates,
+builds the census-tract by month panel, adds lag, rolling-mean and seasonal features,
+runs the recursive multi-month forecast, and downloads the 2020 census-tract
+boundaries used for the tract assignment and the map.
 """
 
 import json
@@ -11,53 +12,75 @@ from urllib.request import urlretrieve
 
 import numpy as np
 import pandas as pd
+from matplotlib.path import Path as PolygonPath
 
 TRACT_URL = "https://data.cityofnewyork.us/resource/63ge-mke6.geojson?$limit=5000"
 TRACT_FILE = Path("data") / "raw" / "tracts" / "nyc_census_tracts_2020.geojson"
 
 
-def load_prediction_data(file_path):
+def assign_tracts(longitude, latitude, tracts):
+    """Return the GEOID of the census tract containing each point (NaN outside every tract).
+
+    ``tracts`` is the dict from ``load_tract_boundaries``. Each tract ring is tested only
+    against the points inside its bounding box, so 100,000 points take a few seconds.
     """
-    Load rodent complaints with valid dates and tract matches.
+    points = np.column_stack([np.asarray(longitude, dtype=float), np.asarray(latitude, dtype=float)])
+    geoids = np.full(len(points), None, dtype=object)
+    valid = np.isfinite(points).all(axis=1)
+    for geoid, tract in tracts.items():
+        for ring in tract["polygons"]:
+            ring = np.asarray(ring, dtype=float)
+            (x_min, y_min), (x_max, y_max) = ring.min(axis=0), ring.max(axis=0)
+            candidates = np.flatnonzero(
+                valid & (geoids == None)  # noqa: E711 (elementwise test on an object array)
+                & (points[:, 0] >= x_min) & (points[:, 0] <= x_max)
+                & (points[:, 1] >= y_min) & (points[:, 1] <= y_max)
+            )
+            if len(candidates):
+                inside = PolygonPath(ring).contains_points(points[candidates])
+                geoids[candidates[inside]] = geoid
+    return pd.Series(geoids, dtype="string")
+
+
+def load_prediction_data(file_path, tracts):
+    """
+    Load 2023-2025 rodent complaints and assign each one to a census tract.
+
+    The ``tract_geoid`` column in the merged file does not match the complaint
+    coordinates (about 0.1% of complaints fall inside the tract it names), so the
+    tract is taken from the latitude and longitude instead, using the 2020 tract
+    boundaries in ``tracts`` (from ``load_tract_boundaries``). Complaints without
+    valid coordinates, or outside every tract, are dropped.
 
     Returns
     -------
     pd.DataFrame
-        Cleaned complaint records for geographic prediction.
+        One row per complaint: request_id, created_date, latitude, longitude, tract_geoid.
     """
-    columns = [
-        "request_id", "created_date", "category_standardized",
-        "tract_geoid", "tract_matched", "tract_match_ambiguous",
-    ]
+    columns = ["request_id", "created_date", "category_standardized", "latitude", "longitude"]
     rodent_chunks = []
-    for chunk in pd.read_csv(
-        file_path, usecols=columns, chunksize=100000,
-        dtype={"tract_geoid": "string"}
-    ):
-        rodent = chunk[chunk["category_standardized"] == "RODENT"].copy()
-        rodent_chunks.append(rodent)
+    for chunk in pd.read_csv(file_path, usecols=columns, chunksize=100000):
+        rodent_chunks.append(chunk[chunk["category_standardized"] == "RODENT"].copy())
 
-    df = pd.concat(rodent_chunks, ignore_index=True)
+    df = pd.concat(rodent_chunks, ignore_index=True).drop(columns="category_standardized")
     print("Total rodent complaints:", len(df))
 
     # Remove duplicate request IDs
     df = df.drop_duplicates(subset="request_id")
 
-    # Convert complaint date
+    # Convert complaint date and restrict analysis to 2023-2025
     df["created_date"] = pd.to_datetime(df["created_date"], errors="coerce")
-
-    # Restrict analysis to 2023-2025
     df = df[df["created_date"].between("2023-01-01", "2025-12-31 23:59:59")].copy()
 
-    # Require reliable tract matching
-    matched = (df["tract_matched"].astype("string").str.lower().eq("true").fillna(False))
-    ambiguous = (df["tract_match_ambiguous"].astype("string").str.lower().eq("true").fillna(True))
-    df = df[df["tract_geoid"].notna() & matched & ~ambiguous].copy()
+    # Census tract from the complaint coordinates
+    df["tract_geoid"] = assign_tracts(df["longitude"], df["latitude"], tracts).to_numpy()
+    print("Without valid coordinates:", int(df[["latitude", "longitude"]].isna().any(axis=1).sum()))
+    df = df[df["tract_geoid"].notna()].copy()
 
-    print("Valid geographic complaints:", len(df))
+    print("Complaints assigned to a census tract:", len(df))
     print("Unique census tracts:", df["tract_geoid"].nunique())
 
-    return df
+    return df.reset_index(drop=True)
 
 
 def build_monthly_panel(df, tract_ids=None):
