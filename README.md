@@ -1,4 +1,4 @@
-# Covered Bins and NYC Rodent Complaints
+# The Effect of NYC's Covered-Bin Rule on Rodent Complaints
 
 Final group project for NYU DS-GA 1007: Programming for Data Science, Fall 2026.
 **Team Big Water Theory:** Hangyu Tian (ht2447), Ziyuan Wang (zw5678), Muqing Zhao (mz3432).
