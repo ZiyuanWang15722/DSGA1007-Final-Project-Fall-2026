@@ -18,7 +18,7 @@ We use 311 rodent complaints from January 2023 to December 2025 to ask whether c
 | **RQ1.2** | Is the citywide decline statistically significant? | `03_policy_hypothesis_tests` | ITS hypothesis test with Newey–West standard errors, three specifications |
 | **RQ2** | Did the rule reduce complaints? Covered (1–9 unit) vs. uncovered (10+ unit) buildings | `04_property_poisson_did` | Poisson difference-in-differences on PLUTO tax lots, with a placebo test |
 | **RQ3** | Did the rule work in every borough? | `05_borough_did` | The RQ2 model fit separately in each borough, plus a test of equal effects |
-| **RQ4** | Can we predict next month's complaints in each neighborhood? | `06_rodent_prediction` | Poisson gradient boosting on a census-tract panel, compared with two baselines |
+| **RQ4** | Can past complaints forecast complaints in each census tract and citywide? | `06_rodent_prediction` | Poisson gradient boosting on a census-tract panel, compared with two baselines |
 
 **How the questions fit together.** RQ1 asks whether complaints fell citywide. A citywide before/after comparison cannot separate the rule from other changes in the city, so **RQ2 is the main test of the policy**: the rule covers only 1–9 unit buildings, so if it worked, complaints there should fall more than at 10+ unit buildings, which went through the same citywide changes. RQ3 checks whether that effect holds in each borough, and RQ4 turns the data into a forecast that could guide where the city looks next.
 
@@ -46,7 +46,7 @@ Notebook 03 explains why we report both rows.
 | Bronx | −15.4% | 0.278 | −11.1% | 0.098 |
 | Queens | −7.8% | 0.338 | +18.6% | 0.102 |
 
-**RQ4: Can we predict next month's complaints?** On the test set (July–December 2025), Poisson gradient boosting has the lowest error of the three methods: 14.3% (MAE) and 21.6% (RMSE) lower than last month's count, and 9.4% and 12.6% lower than the stronger 12-month rolling mean. In ranking the top 10 tracts it does about as well as last month's count. We also forecast citywide totals for January–June 2026 and map the expected complaints by tract for January 2026.
+**RQ4: Can past complaints forecast complaints?** On the test set (July–December 2025), Poisson gradient boosting has the lowest error of the three methods: 14.3% (MAE) and 21.6% (RMSE) lower than last month's count, and 9.4% and 12.6% lower than the stronger 12-month rolling mean. In ranking the top 10 tracts it does about as well as last month's count. We also forecast citywide totals for January–June 2026 and map the expected complaints by tract for January 2026.
 
 | Model | MAE | RMSE | Precision@10 |
 |---|---|---|---|
@@ -64,7 +64,7 @@ code/
 │   ├── 03_policy_hypothesis_tests.ipynb    RQ1.2  hypothesis test for the citywide decline
 │   ├── 04_property_poisson_did.ipynb       RQ2    covered vs. uncovered buildings (main policy test)
 │   ├── 05_borough_did.ipynb                RQ3    the RQ2 comparison in each borough
-│   ├── 06_rodent_prediction.ipynb          RQ4    next-month forecasts by census tract
+│   ├── 06_rodent_prediction.ipynb          RQ4    census-tract and citywide forecasts
 │   └── appendix/
 │       ├── A1_same_month_comparison.ipynb          supports RQ1: 2025 vs. the same months of 2023–2024
 │       └── A2_did_group_trend.ipynb                 supports RQ2–RQ3: DiD with a separate trend for 1–9 unit lots
