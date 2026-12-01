@@ -39,9 +39,9 @@ Each notebook opens with its research question, a numbered list of sections that
 
 Notebook 03 explains why we report both rows.
 
-**RQ2: Did the rule reduce complaints?** After the rule, complaints at 1–9 unit lots fell **15.2%** more than at 10+ unit lots (95% CI −22.6% to −7.0%, p = 0.0004; 27.3 million lot-months). A placebo test that pretends the rule started in January 2024 finds no effect (−2.4%, p = 0.44), which supports the comparison. Part of the size comes from one comparison building whose complaints surged in 2025: without it, the effect is **−11.8%** (95% CI −16.5% to −6.9%, p < 0.0001).
+**RQ2: Did the rule reduce complaints?** After the rule, complaints at 1–9 unit lots fell **15.2%** more than at 10+ unit lots (95% CI −22.6% to −7.0%, p = 0.0004; 27.3 million lot-months). A placebo test that pretends the rule started in January 2024 finds no significant gap before the rule (−2.4%, p = 0.44), which gives some support for the comparison. Part of the size comes from one comparison building whose complaints surged in 2025: without it, the effect is **−11.8%** (95% CI −16.5% to −6.9%, p < 0.0001).
 
-**RQ3: Did it work in every borough?** The estimated effect is negative in all four boroughs we could estimate, and the differences between them are not statistically significant (equal-effects test p = 0.73). Manhattan gives the cleanest result (−16.1%, p = 0.013, with a non-significant placebo). Brooklyn's estimate is significant, but its placebo test is too (−19.3%, p < 0.001), so it should be read with caution; appendix A2 shows the Brooklyn effect disappears once its pre-existing trend is included. The Bronx estimate comes almost entirely from that one comparison building; without it the Bronx effect is about −1% (p = 0.84). Staten Island has too few large buildings to estimate.
+**RQ3: Did it work in every borough?** The estimated effect is negative in all four boroughs we could estimate, and the differences between them are not statistically significant (equal-effects test p = 0.73). Manhattan gives the clearest result (−16.1%, p = 0.013, with a non-significant placebo). Brooklyn's estimate is significant, but its placebo test is too (−19.3%, p < 0.001), so it should be read with caution; appendix A2 shows the Brooklyn effect disappears once its pre-existing trend is included. The Bronx estimate is highly sensitive to that one comparison building; without it the Bronx effect is about −1% (p = 0.84). Staten Island has too few large buildings to estimate.
 
 | Borough | Rule effect | p-value | Placebo (Jan 2024) | Placebo p |
 |---|---|---|---|---|
@@ -58,7 +58,7 @@ Notebook 03 explains why we report both rows.
 | Rolling mean (12 months) | 1.055 | 2.735 | 1.820 | 0.30 |
 | **Random forest (predicts change from last month)** | **0.963** | **1.950** | **1.596** | **0.38** |
 
-Tract 194 (East Harlem North, home of 2400 2nd Avenue) is shown separately because its complaints fell from 189 a month to zero in October 2025, the largest single source of error for every method.
+Tract 194 (East Harlem North, home of 2400 2nd Avenue) is shown separately because its complaints fell from 189 in July 2025 to zero in October, the largest single source of error for every method.
 
 ## Repository structure
 
@@ -105,7 +105,7 @@ code/
    pip install -r requirements.txt
    ```
 2. Put `nyc_housing_merged.csv` and `nyc_community_districts.geojson` in `data/raw/`.
-3. Open the notebooks from the `code/` folder (or from `code/notebooks/`) and run them in order, 01 to 06. The appendix notebooks are optional.
+3. Open the notebooks from the `code/` folder (or from `code/notebooks/`) and run them in order, 01 to 06. The appendix notebooks are optional. All notebooks are saved with their outputs, so they can be read without running them.
 4. Optional: run the tests from the `code/` folder (no data needed, a few seconds):
    ```bash
    pytest tests
@@ -117,7 +117,7 @@ The first notebook to load the data reads the 1 GB CSV and saves the rodent reco
 ## Limitations
 
 * 311 complaints measure what residents report, not the actual number of rats. A change in reporting looks the same as a change in rats.
-* The DiD assumes 1–9 unit and 10+ unit buildings would have followed parallel paths without the rule. The January 2024 placebo supports this citywide, but not in every borough. With a separate trend for 1–9 unit lots (appendix A2), the citywide effect is smaller, −11.6% (p = 0.050), and the Brooklyn effect disappears.
+* The DiD assumes 1–9 unit and 10+ unit buildings would have followed parallel paths without the rule. The January 2024 placebo gives some support for this citywide, but not in every borough. With a separate trend for 1–9 unit lots (appendix A2), the citywide effect is smaller, −11.6% (p = 0.050), and the Brooklyn effect disappears.
 * The size of the citywide decline depends on how September–December 2025 is treated (see notebook 03), and its baseline rests on only 22 pre-policy months.
-* Two addresses file unusually many complaints. The main analysis keeps them; without them the RQ2 effect is about −12% instead of −15%, and the Bronx effect disappears.
+* Two addresses file unusually many complaints. The main analysis keeps them. Without 2400 2nd Avenue the citywide gap is −19.7% instead of −22.6%; without 957 Woodycrest Avenue the RQ2 effect is about −12% instead of −15%, and the Bronx effect disappears.
 * The prediction model ranks the very top tracts no better than last month's counts, overpredicts citywide totals when complaints fall quickly (as in late 2025), and the six-month forecast is less certain the further ahead it goes.
