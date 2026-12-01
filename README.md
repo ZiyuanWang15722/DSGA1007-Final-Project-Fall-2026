@@ -3,6 +3,8 @@
 Final group project for NYU DS-GA 1007: Programming for Data Science, Fall 2026.
 **Team Big Water Theory:** Hangyu Tian (ht2447), Ziyuan Wang (zw5678), Muqing Zhao (mz3432).
 
+**GitHub repository:** https://github.com/ZiyuanWang15722/DSGA1007-Final-Project-Fall-2026
+
 ## Policy background
 
 Starting November 12, 2024, New York City required residential buildings with **1–9 units** to put trash out in securely lidded bins, so rats cannot reach food waste. After a warning period, fines began on January 2, 2025. Buildings with 10 or more units were not covered by this rule.
@@ -14,7 +16,7 @@ We use 311 rodent complaints from January 2023 to December 2025 to ask whether c
 | RQ | Notebook title | File | Method |
 |---|---|---|---|
 | — | Data Exploration | `01_data_exploration` | Data quality checks (records, locations, lots with the most complaints), seasonality, a census-tract map, complaints by borough and building size |
-| **RQ1.1** | Did citywide complaints fall below the pre-policy trend? | `02_citywide_rodent_its` | Interrupted time series on the monthly rate per 10,000 residents: baseline fitted on Jan 2023–Oct 2024 and projected through 2025 (size of the gap only) |
+| **RQ1.1** | Did citywide complaints fall below the pre-policy trend? | `02_citywide_rodent_its` | First a same-month comparison (each month of 2025 vs. the 2023–2024 average), then an interrupted time series on the monthly rate per 10,000 residents: baseline fitted on Jan 2023–Oct 2024 and projected through 2025 (size of the gap only) |
 | **RQ1.2** | Is the citywide decline statistically significant? | `03_policy_hypothesis_tests` | ITS hypothesis test with Newey–West standard errors, three specifications |
 | **RQ2** | Did the rule reduce complaints? Covered (1–9 unit) vs. uncovered (10+ unit) buildings | `04_property_poisson_did` | Poisson difference-in-differences on PLUTO tax lots, with a placebo test |
 | **RQ3** | Did the rule work in every borough? | `05_borough_did` | The RQ2 model fit separately in each borough, plus a test of equal effects |
@@ -28,12 +30,12 @@ Each notebook opens with its research question, a numbered list of sections that
 
 ## Key findings
 
-**RQ1.1 and RQ1.2: Citywide decline.** Both notebooks fit the trend and seasonal pattern on the 22 pre-policy months (January 2023–October 2024) and project it forward. Notebook 02 (RQ1.1) measures the 2025 gap on the monthly rate: −0.67 per 10,000 residents a month (−18.1%), growing sharply from September. Notebook 03 (RQ1.2) tests it on the log rate. The decline is significant whether or not September–December 2025 is included, but those months, which coincide with a possible recording change, double its size, so we take January–August 2025 (about −10%) as the main estimate. Without the address that files the most complaints, the January–August gap is −8.7% (p = 0.013).
+**RQ1.1 and RQ1.2: Citywide decline.** As a first look, every month of 2025 was below the same month of 2023–2024 (about −25% on average; significant in appendix A1), but this ignores the decline that was already under way before the rule. Both notebooks then fit the trend and seasonal pattern on the 22 pre-policy months (January 2023–October 2024) and project it forward. Notebook 02 (RQ1.1) measures the 2025 gap on the monthly rate: −0.67 per 10,000 residents a month (−18.1%), growing sharply from September. Notebook 03 (RQ1.2) tests it on the log rate. Our main estimate uses all of 2025: complaints were **22.6%** below the projected path (p < 0.001). Much of this gap comes from September–December 2025, which notebook 03 examines separately, so we also test January–August only: the gap is smaller (about −10%) but still significant. Without the address that files the most complaints, the gaps are −19.7% and −8.7%, both significant.
 
 | Specification (notebook 03, log rate) | Gap vs. baseline | 95% CI | p-value |
 |---|---|---|---|
-| Trend + seasonality, Jan–Aug 2025 | −10.2% | −16.2% to −3.7% | 0.005 |
-| Trend + seasonality, all of 2025 | −22.6% | −27.6% to −17.3% | < 0.001 |
+| **Trend + seasonality, all of 2025 (main)** | **−22.6%** | −27.6% to −17.3% | < 0.001 |
+| Trend + seasonality, Jan–Aug 2025 (check) | −10.2% | −16.2% to −3.7% | 0.005 |
 
 Notebook 03 explains why we report both rows.
 
@@ -70,7 +72,7 @@ code/
 │   ├── 05_borough_did.ipynb                RQ3    the RQ2 comparison in each borough
 │   ├── 06_rodent_prediction.ipynb          RQ4    census-tract and citywide forecasts
 │   └── appendix/
-│       ├── A1_same_month_comparison.ipynb          supports RQ1: 2025 vs. the same months of 2023–2024
+│       ├── A1_same_month_comparison.ipynb          supports RQ1: significance test for the same-month comparison in notebook 02
 │       └── A2_did_group_trend.ipynb                 supports RQ2–RQ3: DiD with a separate trend for 1–9 unit lots
 ├── src/
 │   ├── project_data.py          loads the raw CSV once and caches the rodent records; population; monthly counts
