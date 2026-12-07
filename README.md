@@ -92,7 +92,7 @@ code/
 | Data | Source | How to get it |
 |---|---|---|
 | 311 housing complaints merged with PLUTO (main input, about 1 GB) | [NYC Housing Complaints and Neighborhoods (Kaggle)](https://www.kaggle.com/datasets/exterminator11/nyc-housing-service-equity) | Download `nyc_housing_merged.csv` manually to `data/raw/` |
-| Community district boundaries | [NYC Open Data, Community Districts](https://data.cityofnewyork.us/resource/5crt-au7u.geojson) | Download and save as `data/raw/nyc_community_districts.geojson` (used for the map in notebook 05) |
+| Community district boundaries | [NYC Open Data, Community Districts](https://data.cityofnewyork.us/d/5crt-au7u) | Download [the GeoJSON file](https://data.cityofnewyork.us/resource/5crt-au7u.geojson) (right-click, Save Link As) and save it as `data/raw/nyc_community_districts.geojson` (used for the map in notebook 05) |
 | PLUTO tax lots (unit counts, year built) | [NYC Open Data, PLUTO](https://data.cityofnewyork.us/City-Government/Primary-Land-Use-Tax-Lot-Output-PLUTO-/64uk-42ks) | Downloaded automatically on first use (notebook 01 or 04) |
 | 2020 census tract boundaries (NYC Planning) | [NYC Open Data](https://data.cityofnewyork.us/resource/63ge-mke6.geojson) | Downloaded automatically on first use (notebook 01 or 06) |
 | NYC population (Vintage 2025) | [NYC DCP population estimates](https://s-media.nyc.gov/agencies/dcp/assets/files/pdf/data-tools/population/population-estimates/new-york-city-population-estimates-and-trends-july-2026.pdf) | Stored in `src/project_data.py` |
